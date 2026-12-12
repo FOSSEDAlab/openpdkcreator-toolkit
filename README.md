@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo/openpdkcreator_logo_dark.svg">
+  <img alt="openPDKcreator logo" src="docs/logo/openpdkcreator_logo.svg" width="460">
+</picture>
+
 # openPDKcreator
 
 **Final objective: a wizard to edit and create an open PDK, generally
@@ -14,7 +19,7 @@ one real PDK -- and has since been renamed to **`pdklib/`**
 (`openpdkcreator.pdklib`); every real reference throughout this
 README/codebase was updated along with it. The GitHub repo itself was
 renamed the same way, from `openpdkcreator-ihp-template` to
-**`openpdkcreator-toolkit`** (`github.com/rpicos-uib/
+**`openpdkcreator-toolkit`** (`github.com/FOSSEDAlab/
 openpdkcreator-toolkit`) -- `openpdkcreator` alone was already taken by
 the separate, sibling project linked just below. Real, external
 references to the actual IHP PDK/company itself (`ihp-sg13g2`,
