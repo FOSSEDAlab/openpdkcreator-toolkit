@@ -32,7 +32,8 @@ this project is actually grounded in.
 
 A separate, independent project from
 [`OpenPDKCreator`](https://github.com/rpicos-uib/OpenPDKCreator) (the
-memristor-PDK-specific toolkit this one borrows its Layers interface
+**older, memristor-only** toolkit; this repository is the newer, general
+one. This one borrows its Layers interface
 and EDA-tool checker from) -- that project stays scoped to its own six
 fixed logical primitives; this one is meant to generalize beyond that.
 Code was copied, not shared, since the two projects' scope has already
