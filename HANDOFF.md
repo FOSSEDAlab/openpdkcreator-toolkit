@@ -69,6 +69,18 @@ in commit `e877835`) — that repo no longer keeps its own copy of the tool (see
   no stray process was involved. Recovered the deletion via `git checkout -- libraries/
   library_index.yaml export/` in `openMemristorPDK` (lossless to commit `0d80fe9`) and redid the
   5-cell pin-label regen + the `libs.ref` merge on top — both re-verified exactly as above.
+- All of the above committed and pushed: `main` at `1068250` here, `master` at `79cfa9a` in
+  `openMemristorPDK`. Also deleted (never committed, so no new commit needed) 4 leftover
+  self-written test fixtures under `user_models/` (`my_and2_a.v`/`my_and2_b.v`/
+  `my_custom_inverter.va`/`my_res.va` — `test_user_models_v2.py`/`test_user_models_gui.py` each
+  recreate these fresh on every run, by their own comments) and 4 scratch LVS self-test
+  byproducts under `openMemristorPDK`'s `libs.ref/.../gds/` (confirmed unreferenced anywhere).
+- The peer (`Handoff.md`) confirmed FOSSEDAlab's crossbar tutorial kit now builds and passes
+  end-to-end on this export (in their scratch): memristor-under-sine corner sweep, crossbar2x2/
+  4x4 schematics/symbols using our `libs.ref` cells as the reference layout, and a write/read
+  testbench on the 4x4 — DRC and LVS clean, extracted-layout simulation matching the schematic
+  (TT: written cell 500 µA, half-selected 6.42 µA, unselected 3.50 µA, margin 142.7). Nothing
+  pending from either side.
 
 ## Open items
 
@@ -78,5 +90,3 @@ in commit `e877835`) — that repo no longer keeps its own copy of the tool (see
 - Low priority, deferred, not started: Magic tech file missing `cifinput` section and
   non-electrical types `via1`/`mem_tio2`/`mem_hfo2` (just a warning on extraction, not a
   blocker).
-- Nothing in this session has been committed yet (`export.py`, `klayout_lvs_writer.py`,
-  `user_models.py`, the 7 fixed test files) — ask the user before committing/pushing.
