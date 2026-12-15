@@ -4,6 +4,16 @@ sys.path.insert(0, "/foss/designs")
 # (same as main.py --project-root openMemristorPDK).
 from main import use_project_root as _use_project_root  # noqa: E402
 _use_project_root(__import__("pathlib").Path("/foss/designs/openMemristorPDK"))
+# Restore -- this mutates a shared module-level global
+# (export_mod.PROJECT_ROOT/EXPORT_ROOT), and pytest imports every test
+# file before running any of them, so leaving it pointed at
+# openMemristorPDK here used to make later-collected test modules
+# (which assume the toolkit's own default project root) shutil.rmtree()
+# the real openMemristorPDK libraries/ and export/ directories instead
+# of their own throwaway ones -- a real, shipped bug that deleted ~75
+# tracked files. Everything below that needs the memristor project
+# root uses PDK_ROOT/LIB_DIR directly, not this global.
+_use_project_root(__import__("pathlib").Path("/foss/designs"))
 from pathlib import Path
 
 from openpdkcreator.pdklib import extraction as ext_mod

@@ -291,6 +291,25 @@ class DeviceModelParams:
     overrides however it likes; this mapping is what lets the general
     toolkit assemble a real ``.model`` line per corner without having
     to guess at (or hard-code) any PDK-specific naming convention."""
+    lvs_class: str | None = None
+    """This device's own ``device subcircuit <class>`` name in the
+    Magic tech file (``pdklib/magic_tech.py``'s ``ExtractDevice.model``),
+    when it differs from *device_name* -- e.g. a PDK whose tech file
+    calls a device ``foo_prim`` while its real, simulatable model is
+    ``foo``. ``None`` (the default) means *device_name* is already the
+    tech file's own name, needing no mapping. Read by
+    ``export.export_lvs_deck`` to build ``klayout_lvs_writer.
+    render_lvs_deck``'s ``schematic_names``/``output_names`` -- so a
+    schematic netlist line naming *device_name* still matches the LVS
+    extractor's *lvs_class*, and the extracted/target netlist is
+    written back out with the real, simulatable *device_name* rather
+    than the tech file's own internal class name."""
+    lvs_prefix: str | None = None
+    """The SPICE element-letter prefix (e.g. ``N`` for an OSDI/
+    Verilog-A instance) this device's own extracted-netlist lines
+    should use, when it isn't the extractor's own default (``X``, a
+    subcircuit call) -- passed through to ``render_lvs_deck``'s
+    ``prefixes``. ``None`` leaves that device at the default."""
 
 
 def model_params_path(project_root: Path) -> Path:
@@ -310,7 +329,11 @@ def load_model_params(project_root: Path) -> list[DeviceModelParams]:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     return [
         DeviceModelParams(
-            device_name=name, module=entry["module"], corner_params=dict(entry.get("corner_params", {})),
+            device_name=name,
+            module=entry["module"],
+            corner_params=dict(entry.get("corner_params", {})),
+            lvs_class=entry.get("lvs_class"),
+            lvs_prefix=entry.get("lvs_prefix"),
         )
         for name, entry in data.items()
     ]
@@ -319,10 +342,14 @@ def load_model_params(project_root: Path) -> list[DeviceModelParams]:
 def save_model_params(project_root: Path, entries: list[DeviceModelParams]) -> Path:
     path = model_params_path(project_root)
     path.parent.mkdir(parents=True, exist_ok=True)
-    data = {
-        entry.device_name: {"module": entry.module, "corner_params": dict(entry.corner_params)}
-        for entry in entries
-    }
+    data = {}
+    for entry in entries:
+        item = {"module": entry.module, "corner_params": dict(entry.corner_params)}
+        if entry.lvs_class is not None:
+            item["lvs_class"] = entry.lvs_class
+        if entry.lvs_prefix is not None:
+            item["lvs_prefix"] = entry.lvs_prefix
+        data[entry.device_name] = item
     path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return path
 

@@ -29,9 +29,22 @@ def _select_layers_dialog(root):
     return next(w for w in _find_all(root, tk.Toplevel) if w.title() == "Select Layers")
 
 
-root = tk.Tk()
-app = App(root, PDK_ROOT)
-app.load()
+# Restore -- this mutates a shared module-level global
+# (export_mod.PROJECT_ROOT/EXPORT_ROOT), and pytest imports every test
+# file before running any of them, so leaving it pointed at
+# openMemristorPDK here used to make later-collected test modules
+# (which assume the toolkit's own default project root) shutil.rmtree()
+# the real openMemristorPDK libraries/ and export/ directories instead
+# of their own throwaway ones -- a real, shipped bug that deleted ~75
+# tracked files. app.load() is the last thing that needs it; try/finally
+# so a headless tk.Tk() failure (no $DISPLAY) still restores it instead
+# of leaving it stuck for whichever test module collects next.
+try:
+    root = tk.Tk()
+    app = App(root, PDK_ROOT)
+    app.load()
+finally:
+    _use_project_root(__import__("pathlib").Path("/foss/designs"))
 root.update()
 
 mtv = app.magic_tech_view

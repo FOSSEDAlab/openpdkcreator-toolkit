@@ -356,10 +356,29 @@ def _portable_pdk_path(dest_root: Path, target: Path) -> str:
     before ever being shipped) is still a real, local filesystem path
     that stops working the moment the export is moved, exactly what
     that rule's own "no exported file may point to the machine where
-    it was made" half forbids too."""
+    it was made" half forbids too.
+
+    **Tcl tools only** (Magic, xschem -- both expand ``$env(NAME)``
+    themselves). ngspice does not: it expands a bare ``$NAME`` without
+    the ``env()`` wrapper, confirmed live in the container (``osdi
+    '$env(PDK_ROOT)/...'`` fails with "env(PDK_ROOT): no such
+    variable", found by the FOSSEDAlab-side session actually running
+    the exported ``.spiceinit``) -- use ``_ngspice_portable_pdk_path``
+    for that file instead."""
 
     rel = target.relative_to(dest_root).as_posix()
     return f"$env(PDK_ROOT)/$env(PDK)/{rel}"
+
+
+def _ngspice_portable_pdk_path(dest_root: Path, target: Path) -> str:
+    """Same as ``_portable_pdk_path`` above, but in ngspice's own real
+    variable-expansion syntax (``$PDK_ROOT/$PDK/<relpath>``, no
+    ``env()`` wrapper) -- the form IHP's own real ``.spiceinit`` uses
+    for its own ``osdi`` lines, confirmed by reading that file
+    directly."""
+
+    rel = target.relative_to(dest_root).as_posix()
+    return f"$PDK_ROOT/$PDK/{rel}"
 
 
 def export_magic_rcfile(
@@ -461,7 +480,23 @@ def export_lvs_deck(
     as a comment and a cross-check note in the deck's own header --
     never changes which devices or nets the deck finds, since that
     already comes entirely from the tech file's own real GDS numbers
-    (``cif_layers``)."""
+    (``cif_layers``).
+
+    When a device's own ``lvs_class`` (``user_models.DeviceModelParams``,
+    from ``user_models/model_params.yaml``) names one of this tech
+    file's own device classes, that device's real, simulatable name
+    (``device_name``) is accepted as an extra schematic name for it
+    (``render_lvs_deck``'s ``schematic_names``) and is what the
+    extracted/target netlist writes back out (``output_names``) instead
+    of the tech file's own internal class name -- so a schematic that
+    instantiates the device under its real model name still matches,
+    and the extracted netlist comes out directly simulatable. Its own
+    ``lvs_prefix``, when given, becomes that device's element-letter
+    prefix in the extracted netlist (``prefixes``, e.g. ``N`` for an
+    OSDI/Verilog-A instance instead of the default ``X`` subcircuit
+    call). A PDK with no ``model_params.yaml``, or none of whose
+    entries name a real device class here, gets the same deck as
+    before this existed."""
 
     dest_root = dest_root if dest_root is not None else (EXPORT_ROOT / pdk_root.name)
     default_path = extraction_mod.default_tech_file(pdk_root)
@@ -478,7 +513,23 @@ def export_lvs_deck(
 
     lyp_path = layers_mod.find_lyp(pdk_root)
     layers = layers_mod.import_layers(pdk_root, lyp_path) if lyp_path is not None else None
-    deck = klayout_lvs_writer.render_lvs_deck(tech, layers)
+
+    device_models = {d.model for d in tech.extract_devices}
+    schematic_names: dict[str, list[str]] = {}
+    prefixes: dict[str, str] = {}
+    output_names: dict[str, str] = {}
+    for mp in user_models_mod.load_model_params(PROJECT_ROOT):
+        lvs_class = mp.lvs_class or mp.device_name
+        if lvs_class not in device_models:
+            continue
+        schematic_names.setdefault(lvs_class, []).append(mp.device_name)
+        output_names[lvs_class] = mp.device_name
+        if mp.lvs_prefix:
+            prefixes[lvs_class] = mp.lvs_prefix
+
+    deck = klayout_lvs_writer.render_lvs_deck(
+        tech, layers, schematic_names=schematic_names, prefixes=prefixes, output_names=output_names,
+    )
     if not deck.devices:
         return None
 
@@ -522,9 +573,24 @@ def export_xschem_rcfile(pdk_root: Path, dest_root: Path | None = None) -> Path 
         "#### before launching xschem with this file.\n"
         "\n"
         "###########################################################################\n"
+        "#### XSCHEM SYSTEM-WIDE DESIGN LIBRARY PATHS (same real defaults as IHP's\n"
+        "#### own xschemrc) -- the generic devices/*.sym symbols (vsource, gnd,\n"
+        "#### lab_wire...) that ordinary testbench schematics use alongside this\n"
+        "#### PDK's own symbols.\n"
+        "###########################################################################\n"
+        "set XSCHEM_LIBRARY_PATH {}\n"
+        "append XSCHEM_LIBRARY_PATH :${XSCHEM_SHAREDIR}/xschem_library/devices\n"
+        "append XSCHEM_LIBRARY_PATH :${XSCHEM_SHAREDIR}/xschem_library\n"
+        "\n"
+        "###########################################################################\n"
         "#### PROJECT SYMBOL LIBRARY PATH\n"
         "###########################################################################\n"
         f"append XSCHEM_LIBRARY_PATH :{_portable_pdk_path(dest_root, xschem_dir)}\n"
+        "\n"
+        "#### allow a user-specific path add-on\n"
+        "if {[info exists ::env(XSCHEM_USER_LIBRARY_PATH)]} {\n"
+        "  append XSCHEM_LIBRARY_PATH :$env(XSCHEM_USER_LIBRARY_PATH)\n"
+        "}\n"
         "\n"
         "###########################################################################\n"
         "#### DIRECTORY WHERE SIMULATIONS, NETLIST AND SIMULATOR OUTPUTS ARE PLACED\n"
@@ -585,8 +651,12 @@ def export_user_models(pdk_root: Path, dest_root: Path | None = None) -> list[Pa
     every other real call site (e.g. ``main.py``'s CLI commands) reads
     them from -- never re-derived from *pdk_root* itself.
 
-    Each ``osdi`` line names its module via ``$env(PDK_ROOT)/$env(PDK)``
-    (``_portable_pdk_path``), not a path relative to
+    Each ``osdi`` line names its module via ``$PDK_ROOT/$PDK``
+    (``_ngspice_portable_pdk_path`` -- ngspice's own real variable
+    syntax, not Tcl's ``$env(...)``; using the Tcl form here was a
+    real, shipped bug, found live by the FOSSEDAlab-side session
+    actually running the exported ``.spiceinit`` in ngspice: "Error:
+    env(PDK_ROOT): no such variable"), not a path relative to
     ``libs.tech/ngspice/`` -- this function's own first version used a
     relative path on the (wrong) assumption that ngspice is always
     launched from inside that exact directory; found and fixed before
@@ -654,7 +724,7 @@ def export_user_models(pdk_root: Path, dest_root: Path | None = None) -> list[Pa
             if osdi_path.is_file():
                 written.append(osdi_path)
 
-        osdi_lines.append(f"osdi '{_portable_pdk_path(dest_root, osdi_path)}'\n")
+        osdi_lines.append(f"osdi '{_ngspice_portable_pdk_path(dest_root, osdi_path)}'\n")
 
     spiceinit_path = dest_root / "libs.tech" / "ngspice" / ".spiceinit"
     spiceinit_path.parent.mkdir(parents=True, exist_ok=True)
@@ -663,8 +733,10 @@ def export_user_models(pdk_root: Path, dest_root: Path | None = None) -> list[Pa
     return written
 
 
-def export_corner_model_library(pdk_root: Path, dest_root: Path | None = None) -> Path | None:
-    """Writes ``libs.tech/ngspice/models/<pdk>.lib``: one ``.LIB
+def export_corner_model_library(
+    pdk_root: Path, technologies: dict[str, magic_tech_mod.MagicTechnology], dest_root: Path | None = None,
+) -> Path | None:
+    """Writes ``libs.tech/ngspice/models/<techname>.lib``: one ``.LIB
     <corner> ... .ENDL <corner>`` section per PVT corner this PDK's own
     existing corner file(s) declare, each holding both the corner's raw
     ``.param`` overrides (as before) *and* one real ``.model
@@ -684,8 +756,18 @@ def export_corner_model_library(pdk_root: Path, dest_root: Path | None = None) -
     excluded from that scan, so re-running export-full on an export
     this function already produced is stable rather than snowballing.
 
-    Returns ``None``, writing nothing, if there's no corner data or no
-    ``model_params.yaml`` at all -- a PDK with neither needs no
+    Named after the technology itself (``tech.name``, falling back to
+    the tech file's own stem if unnamed) -- the same real
+    ``<techname>.lib``/``.lvs``/``.magicrc`` convention
+    ``export_lvs_deck``/``export_magic_rcfile`` already use, not after
+    *dest_root*'s own, possibly arbitrary directory name (a real,
+    shipped bug, found live by the FOSSEDAlab-side session: a
+    ``--dest`` of e.g. ``memexport`` produced ``memexport.lib``
+    instead of the PDK's own real name).
+
+    Returns ``None``, writing nothing, if there's no real Magic
+    technology to name the file after, no corner data, or no
+    ``model_params.yaml`` at all -- a PDK with none of those needs no
     generated corner library."""
 
     model_params = user_models_mod.load_model_params(PROJECT_ROOT)
@@ -693,7 +775,13 @@ def export_corner_model_library(pdk_root: Path, dest_root: Path | None = None) -
         return None
 
     dest_root = dest_root if dest_root is not None else (EXPORT_ROOT / pdk_root.name)
-    out_name = f"{dest_root.name}.lib"
+    default_path = extraction_mod.default_tech_file(pdk_root)
+    if default_path is None:
+        return None
+    tech = next((t for t in technologies.values() if t.source_path == default_path), None)
+    if tech is None:
+        return None
+    out_name = f"{tech.name or default_path.stem}.lib"
 
     corners_by_name: dict[str, dict[str, str]] = {}
     for lib_path in spice_models_mod.find_lib_files(pdk_root):
@@ -892,5 +980,5 @@ def export_full_pdk(pdk_root: Path, dest_root: Path) -> None:
     export_spice_lib_files(pdk_root, lib_cache, dest_root)
 
     export_user_models(pdk_root, dest_root)
-    export_corner_model_library(pdk_root, dest_root)
+    export_corner_model_library(pdk_root, technologies, dest_root)
     export_readme(pdk_root, dest_root)

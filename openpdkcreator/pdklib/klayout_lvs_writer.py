@@ -203,15 +203,17 @@ end
 # --- Extracted netlist: <prefix><n> <A> <B> <model> for the devices --------------
 
 class OpcNetlistWriter < RBA::NetlistSpiceWriterDelegate
-  def initialize(prefixes)
-    @prefixes = prefixes      # device class => element letter
+  def initialize(prefixes, output_names)
+    @prefixes = prefixes          # device class => element letter
+    @output_names = output_names  # device class => model name to write out
   end
   def write_device(dev)
-    p = @prefixes[dev.device_class.name]
+    cls = dev.device_class.name
+    p = @prefixes[cls]
     return super(dev) if !p
     a = net_to_string(dev.net_for_terminal(0))
     b = net_to_string(dev.net_for_terminal(1))
-    emit_line("#{p}#{dev.id} #{a} #{b} #{dev.device_class.name}")
+    emit_line("#{p}#{dev.id} #{a} #{b} #{@output_names[cls] || cls}")
   end
 end
 '''
@@ -224,16 +226,25 @@ def render_lvs_deck(
     require: dict[str, list[str]] | None = None,
     schematic_names: dict[str, list[str]] | None = None,
     prefixes: dict[str, str] | None = None,
+    output_names: dict[str, str] | None = None,
 ) -> LvsDeck:
     """The deck's text, and what it does and does not handle.
 
-    *require*, *schematic_names* and *prefixes* are the PDK's own data, keyed
-    by device model: more Magic types the device needs, other names its
-    schematic symbols give it, and the element letter of the extracted
-    netlist (default ``X``)."""
+    *require*, *schematic_names*, *prefixes* and *output_names* are the
+    PDK's own data, keyed by device model: more Magic types the device
+    needs, other names its schematic symbols give it, the element letter
+    of the extracted netlist (default ``X``), and the model name the
+    extracted netlist writes out for it (default: the model itself) --
+    for a device whose real, simulatable model name differs from the
+    tech file's own device-class name (e.g. a Verilog-A/OSDI model
+    instantiated under its own name, while the tech file calls the Magic
+    device class something else), so the extracted netlist is directly
+    simulatable rather than naming a class that only this LVS deck
+    knows."""
     require = require or {}
     schematic_names = schematic_names or {}
     prefixes = prefixes or {}
+    output_names = output_names or {}
     gds, notes = type_gds_map(tech)
     skipped: list[str] = []
     lyp_names: dict[GDS, str] = {}
@@ -362,9 +373,10 @@ def render_lvs_deck(
             names[n.lower()] = d.model
     w("opc_names = {" + ", ".join(f"{_ruby_str(k)} => {_ruby_str(v)}" for k, v in names.items()) + "}")
     w("opc_prefixes = {" + ", ".join(f"{_ruby_str(d.model)} => {_ruby_str(prefixes.get(d.model, 'X'))}" for d in devices) + "}")
+    w("opc_output_names = {" + ", ".join(f"{_ruby_str(d.model)} => {_ruby_str(output_names.get(d.model, d.model))}" for d in devices) + "}")
     w("schematic($schematic, RBA::NetlistSpiceReader::new(OpcSchematicReader::new(opc_names)))")
     w("if $target_netlist")
-    w("  opc_writer = RBA::NetlistSpiceWriter::new(OpcNetlistWriter::new(opc_prefixes))")
+    w("  opc_writer = RBA::NetlistSpiceWriter::new(OpcNetlistWriter::new(opc_prefixes, opc_output_names))")
     w("  opc_writer.use_net_names = true")
     w("  target_netlist($target_netlist, opc_writer,")
     w(f"                 {_ruby_str('Extracted by the openPDKcreator LVS deck of ' + (tech.name or 'this PDK'))})")
