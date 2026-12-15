@@ -1,4 +1,4 @@
-# openPDKcreator: handoff (updated 2026-12-15)
+# openPDKcreator: handoff (updated 2026-12-16)
 
 Read this first in a new conversation. `CLAUDE.md` has setup background;
 `.claude/skills/openpdkcreator-dev/SKILL.md` has the exact commands.
@@ -88,6 +88,19 @@ in commit `e877835`) — that repo no longer keeps its own copy of the tool (see
   (new "External contract" section) rather than here; worth checking there before changing how
   `export.py`/`klayout_lvs_writer.py` shape `libs.ref` or device symbols for *any* served PDK, in
   case it would silently break that detection for one that relies on it.
+- Fixed another real, shipped bug the peer hit testing on actual different hardware: `export.py`'s
+  `export_user_models` compiled an export's `.osdi` files with OpenVAF's default
+  `--target_cpu native`, tuned for the build machine's own CPU — one built on an AVX-512 machine
+  then crashed ngspice elsewhere ("internal error -- illegal instruction") on an older CPU
+  without it. Now compiles with `--target_cpu generic`, the only portable choice since an export
+  is meant to be copied to other machines. Verified live in the container (compiles cleanly;
+  `objdump` confirms no AVX instructions in the output); the peer independently confirmed the
+  same fix on the real failing hardware. Deliberately left the other two `openvaf` call sites
+  alone: `user_models.py`'s `compile_osdi` (GUI-triggered, writes a gitignored local build
+  product under `user_models/` that never leaves the machine — `native` is fine there) and
+  `osdi_snippet`'s printed recipe (intentionally verbatim to IHP's own documented
+  `openvaf-compile-va.sh`, for a user compiling on their own machine). Pushed: `main` at
+  `0bf1085`.
 
 ## Open items
 
