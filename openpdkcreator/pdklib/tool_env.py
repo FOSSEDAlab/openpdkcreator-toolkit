@@ -25,6 +25,7 @@ import tempfile
 from pathlib import Path
 
 from . import extraction as extraction_mod
+from . import magic_tech as magic_tech_mod
 from . import xschem_view_switch as xschem_view_switch_mod
 
 
@@ -250,3 +251,42 @@ def magic_tech_load_script(pdk_root: Path) -> str | None:
     with handle:
         handle.write(line)
     return handle.name
+
+
+def magic_project_rcfile_path(pdk_root: Path) -> Path | None:
+    """This project's own real, persistent ``.magicrc`` path -- named
+    after its real technology (the parsed ``MagicTechnology.name`` of
+    ``extraction.default_tech_file``, falling back to that file's own
+    stem if unnamed), the same real ``<techname>.magicrc`` convention
+    IHP's own sg13g2 PDK uses for its own file
+    (``libs.tech/magic/ihp-sg13g2.magicrc``, confirmed via
+    ``shell_env.py``'s own ``_find_magicrc`` glob). ``None`` if this
+    project has no real Magic tech file yet -- same "nothing to name
+    it after" case ``magic_tech_load_line`` already handles."""
+
+    tech_file = extraction_mod.default_tech_file(pdk_root)
+    if tech_file is None:
+        return None
+    tech = magic_tech_mod.parse_tech_file(tech_file)
+    stem = tech.name or tech_file.stem
+    return pdk_root / "libs.tech" / "magic" / f"{stem}.magicrc"
+
+
+def default_magicrc_content(pdk_root: Path) -> str:
+    """A real, minimal, working ``.magicrc`` template: just the real
+    ``tech load <path>`` line ``magic_tech_load_line`` already proves
+    correct for every other real Magic launch in this app. Edit freely
+    afterward -- the same "small template, never overwritten once it
+    exists" discipline as ``default_xschem_rcfile_content`` above, not
+    a guess at every real preference (display style, CIF/GDS output
+    scale, ...) a hand-authored ``.magicrc`` might eventually carry;
+    those are real, disclosed future work, not silently invented
+    here."""
+
+    return (
+        "#### Real, project-specific Magic startup file.\n"
+        "#### Edit freely; this file is only ever read, never overwritten\n"
+        "#### by this app once it exists.\n"
+        "\n"
+        f"{magic_tech_load_line(pdk_root)}"
+    )

@@ -273,6 +273,76 @@ def compile_osdi(va_path: Path, tool_binary: str, timeout: float = 120.0) -> Com
     return CompileCheckResult(ok=proc.returncode == 0 and out_path.is_file(), log=log)
 
 
+@dataclass
+class DeviceModelParams:
+    device_name: str
+    """The device's own name -- matches a symbol's ``model=`` default,
+    and becomes the ``.model`` line's own name in the generated corner
+    library (``export.export_corner_model_library``)."""
+    module: str
+    """The compiled Verilog-A module backing it (``osdi``'s own real
+    ``.model NAME MODULE (...)`` second token) -- usually the same as
+    *device_name*, kept separate since nothing requires it."""
+    corner_params: dict[str, str] = field(default_factory=dict)
+    """Maps this device's own ``.model`` parameter name (e.g. ``ron``)
+    to the key a PVT corner's own ``.param`` statements use for it
+    (e.g. ``ron_tio2_au``) -- the PDK's own corner file
+    (``pdklib/spice_models.py``'s ``SpiceCorner.params``) names its
+    overrides however it likes; this mapping is what lets the general
+    toolkit assemble a real ``.model`` line per corner without having
+    to guess at (or hard-code) any PDK-specific naming convention."""
+
+
+def model_params_path(project_root: Path) -> Path:
+    return user_models_root(project_root) / "model_params.yaml"
+
+
+def load_model_params(project_root: Path) -> list[DeviceModelParams]:
+    """Every real device -> corner-parameter mapping declared in
+    ``user_models/model_params.yaml`` -- empty if the file doesn't
+    exist (a PDK with no compact models linked to any corner data
+    needs none). The PDK's own project content, tracked like
+    ``links.yaml`` above, not derived PDK data."""
+
+    path = model_params_path(project_root)
+    if not path.is_file():
+        return []
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return [
+        DeviceModelParams(
+            device_name=name, module=entry["module"], corner_params=dict(entry.get("corner_params", {})),
+        )
+        for name, entry in data.items()
+    ]
+
+
+def save_model_params(project_root: Path, entries: list[DeviceModelParams]) -> Path:
+    path = model_params_path(project_root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {
+        entry.device_name: {"module": entry.module, "corner_params": dict(entry.corner_params)}
+        for entry in entries
+    }
+    path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return path
+
+
+def about_path(project_root: Path) -> Path:
+    return user_models_root(project_root) / "about.md"
+
+
+def load_about(project_root: Path) -> str:
+    """This PDK's own free text for the exported README -- what the
+    PDK is for, and how far its data is measured or illustrative
+    (A1.8 in ``memristor-pdk-needs.md`` -- "the toolkit fills in a
+    template; the PDK supplies the text"). Empty if ``user_models/
+    about.md`` doesn't exist: a PDK that hasn't written one yet still
+    gets the toolkit's own, generated folder guide on its own."""
+
+    path = about_path(project_root)
+    return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+
+
 def group_by_cell(
     project_root: Path, models: list[UserModelFile], links: list[UserModelLink],
 ) -> dict[str, list[tuple[verilog_mod.VerilogModule, Path, str]]]:

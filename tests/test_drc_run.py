@@ -78,11 +78,14 @@ style ngspice
 end
 """
 
-# A real, minimal KLayout DRC deck, same real report()-then-.output()
-# shape ``drc_writer.py``'s own real exports always use -- a single
-# real min-width check on layer (1,0).
+# A real, minimal KLayout DRC deck, same real source($input)/
+# report($report)-then-.output() shape ``run_drc``'s own real
+# invocation and ``drc_writer.py``'s own real exports always use (A1.5
+# -- the toolkit's own unified batch-mode convention) -- a single real
+# min-width check on layer (1,0).
 DRC_DECK = """\
-report("Mini DRC", $output || "mini_report.lyrdb")
+source($input)
+report("Mini DRC", $report || "mini_report.lyrdb")
 l0 = input(1, 0)
 r = l0.width(2.0.um)
 r.output("M1.W.1", "Minimum width of m1")
