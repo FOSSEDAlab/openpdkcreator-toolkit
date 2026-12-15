@@ -81,6 +81,13 @@ in commit `e877835`) — that repo no longer keeps its own copy of the tool (see
   testbench on the 4x4 — DRC and LVS clean, extracted-layout simulation matching the schematic
   (TT: written cell 500 µA, half-selected 6.42 µA, unselected 3.50 µA, margin 142.7). Nothing
   pending from either side.
+- The peer's `pdk-detect` tool infers a TOML manifest (`[pex]`/`[selftest]`) by scanning a
+  served PDK's own export structure (device-symbol folders, `libs.ref` cell/CDL shape, etc.) —
+  no explicit "label" from us, just conventions our export has to keep matching. That's PDK
+  content, not toolkit code, so the full rule set is documented in `openMemristorPDK/HANDOFF.md`
+  (new "External contract" section) rather than here; worth checking there before changing how
+  `export.py`/`klayout_lvs_writer.py` shape `libs.ref` or device symbols for *any* served PDK, in
+  case it would silently break that detection for one that relies on it.
 
 ## Open items
 
