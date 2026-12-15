@@ -671,6 +671,15 @@ def export_user_models(pdk_root: Path, dest_root: Path | None = None) -> list[Pa
     export sets ``PDK_ROOT``/``PDK`` the same real way they already
     would for Magic/xschem above.
 
+    Compiles with ``--target_cpu generic`` (OpenVAF defaults to
+    ``native``, tuned for the build machine's own CPU) -- a real,
+    shipped bug, found live by the FOSSEDAlab-side session running an
+    export's ``.osdi`` on a teaching server with an older CPU (no
+    AVX): ngspice died with "internal error -- illegal instruction"
+    loading a module built ``native`` on a newer one. An export is
+    meant to be copied to other machines (servers, students, GitHub
+    releases), so ``generic`` is the only portable default here.
+
     Returns every real path written (copied sources, compiled ``.osdi``
     files, the ``.spiceinit`` itself) -- empty, writing nothing, if no
     real Verilog-A model is linked to any real cell yet. A model that
@@ -716,7 +725,15 @@ def export_user_models(pdk_root: Path, dest_root: Path | None = None) -> list[Pa
         osdi_path = osdi_dir / f"{module_name}.osdi"
         if openvaf_binary is not None:
             osdi_dir.mkdir(parents=True, exist_ok=True)
-            argv = [openvaf_binary, "-D__NGSPICE__", "-o", str(osdi_path), str(file_path)]
+            argv = [
+                openvaf_binary,
+                "-D__NGSPICE__",
+                "--target_cpu",
+                "generic",
+                "-o",
+                str(osdi_path),
+                str(file_path),
+            ]
             try:
                 subprocess.run(argv, capture_output=True, text=True, timeout=120.0)
             except subprocess.TimeoutExpired:
