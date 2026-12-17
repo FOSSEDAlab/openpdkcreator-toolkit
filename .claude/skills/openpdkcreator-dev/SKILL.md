@@ -53,6 +53,12 @@ not pip-installable — the script only checks for it and prints OS-specific gui
 where plain `pip install --user` is refused with `externally-managed-environment` (PEP 668), it
 falls back to an isolated `.venv/` automatically — never pass `--break-system-packages`.
 
+`install_deps.bat` is a Windows 11 port of the same script (same two packages, same PEP 668
+`.venv\` fallback, a `tkinter` presence check). **Written but never run on a real Windows
+machine** — this dev host is Rocky Linux with no Windows box to test on. See README.md's
+"Windows" subsection for what it does and doesn't cover (the real EDA toolchain on Windows is
+untested too).
+
 ## Gotchas
 
 - No local LaTeX compiler or LibreOffice on this host; `paper_latex/` and any `.tex` deck are

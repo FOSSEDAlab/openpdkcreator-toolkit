@@ -14,10 +14,12 @@ IHP-specific.
   personal one — `git fetch` and compare before assuming the local checkout is current.
 - Internal package: `openpdkcreator.pdklib` (parsing/writing; renamed from `ihp/`).
 - Key paths: `main.py` (CLI + GUI entry), `openpdkcreator/` (pdklib + gui), `requirements.txt`
-  / `install_deps.sh` (klayout + PyYAML; `tkinter` is a system package, not pip-installable),
-  `start_eda_container.sh` (the podman/IIC-OSIC-TOOLS container), `tests/`, `paper_latex/` (an
-  academic paper draft — don't compile locally, the user compiles in Overleaf), `run_me.bash`
-  (resumes this Claude Code session on another computer via `claude --resume`).
+  / `install_deps.sh` (klayout + PyYAML; `tkinter` is a system package, not pip-installable) /
+  `install_deps.bat` (same, for Windows 11 — written but never run on a real Windows machine;
+  this host has none to test on), `start_eda_container.sh` (the podman/IIC-OSIC-TOOLS container),
+  `tests/`, `paper_latex/` (an academic paper draft — don't compile locally, the user compiles in
+  Overleaf), `run_me.bash` (resumes this Claude Code session on another computer via
+  `claude --resume`).
 
 ## openMemristorPDK/
 
