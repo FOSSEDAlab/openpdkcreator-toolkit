@@ -1,4 +1,4 @@
-# openPDKcreator: handoff (updated 2026-12-16)
+# openPDKcreator: handoff (updated 2026-12-17)
 
 Read this first in a new conversation. `CLAUDE.md` has setup background;
 `.claude/skills/openpdkcreator-dev/SKILL.md` has the exact commands.
@@ -102,7 +102,23 @@ in commit `e877835`) — that repo no longer keeps its own copy of the tool (see
   `openvaf-compile-va.sh`, for a user compiling on their own machine). Pushed: `main` at
   `0bf1085`.
 
+- Added `install_deps.bat`, a Windows port of `install_deps.sh` (same
+  scope only: pip-install `klayout`/`PyYAML`, PEP 668 `.venv\` fallback,
+  verify the three imports, check `tkinter`), plus a new README
+  "Windows" subsection explaining why Windows' own `tkinter` doesn't
+  have this host's X11/Xvnc problem (native Win32, not X11) and what's
+  still unverified. **Not run on a real Windows machine** — this dev
+  host is Rocky Linux with no Windows box to test on; written by
+  reading `install_deps.sh` and porting its logic, not executed. Needs
+  a real Windows 11 test before trusting it.
+
 ## Open items
+
+- `install_deps.bat` (Windows) needs a real run on Windows 11 to confirm
+  it actually works — written but unverified, see above. Separately,
+  whether `main.py gui` and the real EDA toolchain (Magic/KLayout/
+  Netgen/ngspice/xschem) can run on Windows at all (vs. needing the
+  Linux container) is also untested; nobody has tried.
 
 - Whether the user still wants `install_deps.sh` tested on "the other computer" they mentioned,
   and how — no remote/SSH access to it exists from a Claude Code session on this machine.

@@ -110,6 +110,38 @@ from `OpenPDKCreator`'s own `scripts/start_eda_container.sh`), so both
 projects' containers can run at once without colliding -- confirmed by
 running both side by side for real.
 
+### Windows
+
+The toolkit's own non-stdlib deps (`klayout`, `PyYAML`) ship Windows
+wheels, and `tkinter` is bundled with the official python.org Windows
+installer (keep "tcl/tk and IDLE" checked under Optional Features) --
+so, unlike this project's own Rocky Linux dev host, a Windows 11
+machine has no missing-display problem for Tk itself: its `tkinter`
+talks to the native Win32 window manager, not X11/Xvnc.
+`install_deps.bat` is a Windows port of `install_deps.sh` covering
+that same, narrow scope -- the two pip packages plus a tkinter
+presence check, with the same PEP 668 externally-managed-environment
+`.venv\` fallback -- run it from a `cmd.exe` prompt in this directory:
+
+```
+install_deps.bat
+```
+
+It prefers the official Python Launcher (`py -3`) over a bare
+`python`/`python3` on `PATH`, since the latter two names can be
+Microsoft Store stub shims that silently fail instead of running when
+no real Python is installed.
+
+**Unverified beyond that:** whether `main.py gui` actually runs
+end-to-end on Windows, and whether the real EDA toolchain (Magic,
+KLayout's GUI, Netgen, ngspice, xschem) can be driven from Windows at
+all rather than needing the Linux container this project already uses
+(`start_eda_container.sh`) -- nobody has tried either yet. Commands
+that don't touch Tk or those external binaries (`inventory`,
+`magic-tech`, `lef`, `wizard`, the various `export-*` write-backs,
+etc.) only need the Python-level deps above and should work the same
+as on Linux.
+
 ## Testing
 
 `tests/` holds every real, driven integration test accumulated across
